@@ -51,10 +51,6 @@ export const HowItWorksPage = () => {
         >
           {t("helpTitle")}
         </Text>
-
-        <Text as="p" className="mt-1 text-sm text-muted">
-          {t("helpSubtitle")}
-        </Text>
       </div>
 
       <div className="flex flex-col gap-8">

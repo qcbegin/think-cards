@@ -181,13 +181,9 @@ export const DashboardPage = () => {
         <div>
           <Text
             as="h1"
-            className="mb-1 text-2xl font-semibold tracking-tight md:text-3xl"
+            className="text-2xl font-semibold tracking-tight md:text-3xl"
           >
             {t("dashboardTitle")}
-          </Text>
-
-          <Text as="p" styleVariant="muted" className="text-sm">
-            {t("dashboardSubtitle")}
           </Text>
         </div>
 

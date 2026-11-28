@@ -74,6 +74,26 @@ function interleaveDecks(
   return result;
 }
 
+// Mixes `extra` evenly through `base`, so new cards show up alongside
+// reviews instead of only after all of them.
+function spreadInto<T>(base: T[], extra: T[]): T[] {
+  const total = base.length + extra.length;
+  const result: T[] = [];
+  let bi = 0;
+  let ei = 0;
+
+  for (let k = 0; k < total; k++) {
+    const extraDue = ((ei + 0.5) * total) / extra.length <= k + 1;
+    if (ei < extra.length && (bi >= base.length || extraDue)) {
+      result.push(extra[ei++]);
+    } else {
+      result.push(base[bi++]);
+    }
+  }
+
+  return result;
+}
+
 export const useStudySession = (
   deckId: string,
   mode: StudyMode = "scheduled",
@@ -83,6 +103,53 @@ export const useStudySession = (
   const sessionSaved = useRef(false);
   const answering = useRef(false);
   const saveSessionRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  // Paused time is left out of both the card and the session timings.
+  const pausedAt = useRef<number | null>(null);
+  const sessionPausedMs = useRef(0);
+  const cardPausedMs = useRef(0);
+
+  const setPaused = useCallback((paused: boolean) => {
+    if (paused) {
+      if (pausedAt.current === null) pausedAt.current = Date.now();
+      return;
+    }
+    if (pausedAt.current === null) return;
+    const ms = Date.now() - pausedAt.current;
+    sessionPausedMs.current += ms;
+    cardPausedMs.current += ms;
+    pausedAt.current = null;
+  }, []);
+
+  const ongoingPauseMs = (now: number) =>
+    pausedAt.current === null ? 0 : now - pausedAt.current;
+
+  const getElapsedMs = useCallback(() => {
+    const now = Date.now();
+    return (
+      now -
+      startedAt.current.getTime() -
+      sessionPausedMs.current -
+      ongoingPauseMs(now)
+    );
+  }, []);
+
+  const cardActiveMs = (now: Date) =>
+    now.getTime() -
+    cardShownAt.current.getTime() -
+    cardPausedMs.current -
+    ongoingPauseMs(now.getTime());
+
+  const advanceCard = () => {
+    cardShownAt.current = new Date();
+    cardPausedMs.current = 0;
+    if (pausedAt.current !== null) {
+      // Still paused: bank the pause so far for the session, then restart
+      // the pause clock for the new card.
+      const now = Date.now();
+      sessionPausedMs.current += now - pausedAt.current;
+      pausedAt.current = now;
+    }
+  };
 
   const f = useMemo(() => fsrs(), []);
   const queryClient = useQueryClient();
@@ -98,8 +165,10 @@ export const useStudySession = (
   useEffect(() => {
     if (!deckId) return;
 
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
 
     async function load() {
       const deckIds = await getAllDescendantDeckIds(deckId);
@@ -110,11 +179,10 @@ export const useStudySession = (
         .filter((d) => d.deleted_at === null)
         .toArray();
 
-      const deckLimitMap = new Map(
-        deckRecords.map((d) => [d.id, d.daily_goal]),
-      );
-      const rootLimit =
-        mode === "practice" ? Infinity : (deckLimitMap.get(deckId) ?? 9999);
+      // daily_goal is the number of NEW cards a deck introduces per day.
+      // Due learning and review cards are never capped: skipping them would
+      // let them pile up and break the FSRS schedule.
+      const newLimitMap = new Map(deckRecords.map((d) => [d.id, d.daily_goal]));
 
       const allCards = await db.cards
         .where("deck_id")
@@ -123,52 +191,112 @@ export const useStudySession = (
         .toArray();
 
       const cardIds = allCards.map((c) => c.id);
-
-      const states = await db.card_state
-        .where("card_id")
-        .anyOf(cardIds)
-        .filter((s) => mode === "practice" || new Date(s.due) <= today)
-        .toArray();
-
       const cardMap = new Map(allCards.map((c) => [c.id, c]));
 
-      const buckets = new Map<string, QueuedCard[]>();
+      const allStates = await db.card_state
+        .where("card_id")
+        .anyOf(cardIds)
+        .toArray();
+
+      const states =
+        mode === "practice"
+          ? allStates
+          : allStates.filter((s) => new Date(s.due) <= todayEnd);
+
+      const toQueued = (state: ICardState): QueuedCard | null => {
+        const card = cardMap.get(state.card_id);
+        return card ? { card, state } : null;
+      };
+
+      if (mode === "practice") {
+        const practice = states
+          .map(toQueued)
+          .filter((q): q is QueuedCard => q !== null);
+        shuffle(practice);
+
+        setQueue(practice);
+        setDailyGoal(newLimitMap.get(deckId) ?? 0);
+        if (allCards.length === 0) setEmptyReason("no_cards");
+        setIsLoaded(true);
+        return;
+      }
+
+      // New cards each deck already started today (first scheduled review
+      // today), so re-entering a deck does not hand out a fresh quota.
+      const scheduledLogs = await db.revlog
+        .where("card_id")
+        .anyOf(cardIds)
+        .filter((r) => r.review_type !== "practice")
+        .toArray();
+
+      const firstReviewAt = new Map<string, string>();
+      for (const log of scheduledLogs) {
+        const prev = firstReviewAt.get(log.card_id);
+        if (!prev || log.reviewed_at < prev) {
+          firstReviewAt.set(log.card_id, log.reviewed_at);
+        }
+      }
+
+      const startedToday = new Map<string, number>();
+      for (const [cardId, at] of firstReviewAt) {
+        if (new Date(at) < todayStart) continue;
+        const did = cardMap.get(cardId)?.deck_id;
+        if (did) startedToday.set(did, (startedToday.get(did) ?? 0) + 1);
+      }
+
+      const learning: QueuedCard[] = [];
+      const reviewBuckets = new Map<string, QueuedCard[]>();
+      const newBuckets = new Map<string, QueuedCard[]>();
 
       for (const did of deckIds) {
-        buckets.set(did, []);
+        reviewBuckets.set(did, []);
+        newBuckets.set(did, []);
       }
 
       for (const state of states) {
-        const card = cardMap.get(state.card_id);
-        if (!card) continue;
-        buckets.get(card.deck_id)?.push({ card, state });
+        const item = toQueued(state);
+        if (!item) continue;
+
+        const tier = stateOrder(state.state);
+        if (tier === 0) learning.push(item);
+        else if (tier === 1) reviewBuckets.get(item.card.deck_id)?.push(item);
+        else newBuckets.get(item.card.deck_id)?.push(item);
       }
 
-      for (const [did, bucket] of buckets) {
-        if (mode === "practice") {
-          shuffle(bucket);
-          continue;
-        }
+      learning.sort((a, b) => a.state.due.localeCompare(b.state.due));
 
-        bucket.sort(
-          (a, b) => stateOrder(a.state.state) - stateOrder(b.state.state),
+      for (const bucket of reviewBuckets.values()) shuffle(bucket);
+
+      for (const [did, bucket] of newBuckets) {
+        // New cards keep the order they were added in.
+        bucket.sort((a, b) =>
+          a.card.created_at.localeCompare(b.card.created_at),
         );
 
-        const limit =
-          did === deckId ? Infinity : (deckLimitMap.get(did) ?? 9999);
-        if (bucket.length > limit) {
-          bucket.splice(limit);
-        }
+        // The root deck's limit is applied to all subdecks combined below.
+        if (did === deckId) continue;
+        const left = Math.max(
+          0,
+          (newLimitMap.get(did) ?? 9999) - (startedToday.get(did) ?? 0),
+        );
+        bucket.splice(left);
       }
 
-      const queued = interleaveDecks(buckets, rootLimit);
+      let startedInTree = 0;
+      for (const n of startedToday.values()) startedInTree += n;
+      const rootNewLeft = Math.max(
+        0,
+        (newLimitMap.get(deckId) ?? 9999) - startedInTree,
+      );
+
+      const reviews = interleaveDecks(reviewBuckets, Infinity);
+      const fresh = interleaveDecks(newBuckets, rootNewLeft);
+      const queued = [...learning, ...spreadInto(reviews, fresh)];
 
       setQueue(queued);
-      setDailyGoal(deckLimitMap.get(deckId) ?? 0);
+      setDailyGoal(newLimitMap.get(deckId) ?? 0);
       if (allCards.length === 0) setEmptyReason("no_cards");
-      else if (queued.length === 0 && mode === "scheduled") {
-        setEmptyReason("no_due");
-      }
+      else if (queued.length === 0) setEmptyReason("no_due");
       setIsLoaded(true);
     }
 
@@ -223,7 +351,7 @@ export const useStudySession = (
             rating: rating as DBRating,
             scheduled_days: 0,
             elapsed_days: 0,
-            review_time_ms: now.getTime() - cardShownAt.current.getTime(),
+            review_time_ms: cardActiveMs(now),
             reviewed_at: now.toISOString(),
             review_type: "practice",
             pending_sync: 1,
@@ -231,7 +359,7 @@ export const useStudySession = (
 
           setAnsweredCount((n) => n + 1);
           setIndex((i) => i + 1);
-          cardShownAt.current = new Date();
+          advanceCard();
           return;
         }
 
@@ -268,7 +396,7 @@ export const useStudySession = (
           pending_sync: 1,
         });
 
-        const elapsedMs = now.getTime() - cardShownAt.current.getTime();
+        const elapsedMs = cardActiveMs(now);
 
         await db.revlog.add({
           id: crypto.randomUUID(),
@@ -285,7 +413,7 @@ export const useStudySession = (
 
         setAnsweredCount((n) => n + 1);
         setIndex((i) => i + 1);
-        cardShownAt.current = new Date();
+        advanceCard();
       } finally {
         answering.current = false;
       }
@@ -315,7 +443,7 @@ export const useStudySession = (
       started_at: startedAt.current.toISOString(),
       ended_at: now.toISOString(),
       cards_reviewed: answeredCount,
-      time_elapsed_ms: now.getTime() - startedAt.current.getTime(),
+      time_elapsed_ms: getElapsedMs(),
       pending_sync: 1,
     });
 
@@ -324,7 +452,7 @@ export const useStudySession = (
 
     const uid = useAuthStore.getState().user?.id;
     if (uid) syncAll(uid).catch(console.error);
-  }, [deckId, answeredCount, mode, queryClient, userId]);
+  }, [deckId, answeredCount, mode, queryClient, userId, getElapsedMs]);
 
   saveSessionRef.current = saveSession;
 
@@ -346,7 +474,8 @@ export const useStudySession = (
     isLoaded,
     previewIntervals,
     dailyGoal,
-    startedAt: startedAt.current,
+    getElapsedMs,
+    setPaused,
     answerCard,
     saveSession,
     mode,

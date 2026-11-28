@@ -7,7 +7,9 @@ type SpeakCallbacks = {
 };
 
 let activeCallbacks: SpeakCallbacks | null = null;
-let pendingSpeak: ReturnType<typeof setTimeout> | null = null;
+// Held so Safari does not garbage-collect the utterance mid-speech, which
+// silently drops its end event.
+let activeUtterance: SpeechSynthesisUtterance | null = null;
 
 function langBase(lang: string): string {
   return lang.toLowerCase().split("-")[0];
@@ -59,6 +61,31 @@ export function htmlToSpeechText(html: string): string {
   return DOMPurify.sanitize(html, { ALLOWED_TAGS: [] }).trim();
 }
 
+// "produce" cards put the expression in <strong> and a usage note after it;
+// read only the expression when there is one.
+export function expressionSpeechText(html: string): string {
+  const doc = new DOMParser().parseFromString(
+    DOMPurify.sanitize(html),
+    "text/html",
+  );
+  const strong = [...doc.querySelectorAll("strong, b")]
+    .map((el) => el.textContent?.trim() ?? "")
+    .filter(Boolean);
+
+  return strong.length ? strong.join(". ") : htmlToSpeechText(html);
+}
+
+const HAN = /\p{Script=Han}/u;
+
+// A voice for lang can read this text: Chinese characters only make sense
+// to a Chinese or Japanese voice (e.g. skip the Chinese side of an English
+// deck instead of reading it with an English voice).
+export function canSpeakIn(text: string, lang: string): boolean {
+  if (!text) return false;
+  if (!HAN.test(text)) return true;
+  return ["zh", "ja", "yue"].includes(langBase(lang));
+}
+
 export function isSpeechSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
@@ -104,12 +131,11 @@ export function speakText(
     callbacksRef?.onError?.();
   };
 
-  pendingSpeak = setTimeout(() => {
-    pendingSpeak = null;
-    if (activeCallbacks !== callbacksRef) return;
-    window.speechSynthesis.speak(utterance);
-    window.speechSynthesis.resume();
-  }, 120);
+  // Speak in the same tick as the tap: iOS Safari only allows speech that
+  // starts directly from a user gesture, and drops deferred calls silently.
+  activeUtterance = utterance;
+  window.speechSynthesis.speak(utterance);
+  if (window.speechSynthesis.paused) window.speechSynthesis.resume();
 
   return true;
 }
@@ -117,14 +143,12 @@ export function speakText(
 export function stopSpeech(): void {
   if (!isSpeechSupported()) return;
 
-  if (pendingSpeak) {
-    clearTimeout(pendingSpeak);
-    pendingSpeak = null;
-  }
-
   const callbacks = activeCallbacks;
   activeCallbacks = null;
+  if (activeUtterance) activeUtterance.onend = null;
+  activeUtterance = null;
 
-  window.speechSynthesis.cancel();
+  const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending) synth.cancel();
   callbacks?.onEnd?.();
 }

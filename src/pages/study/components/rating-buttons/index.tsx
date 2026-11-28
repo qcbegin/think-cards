@@ -31,24 +31,24 @@ export const RatingButtons = ({
 
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-2">
-      <div className="flex w-full justify-center gap-2.5">
+      <div className="grid w-full grid-cols-2 gap-2.5">
         {RATINGS.map(({ rating, labelKey, bgColor }) => (
           <button
             key={rating}
             type="button"
             onClick={() => onAnswer(rating)}
             className={cn(
-              "flex flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-2 ring-1 transition-all duration-200",
+              "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-2.5 ring-1 transition-all duration-200",
               COLOR_MAP[bgColor],
             )}
           >
-            <span className="text-[10px] font-semibold opacity-50">
+            <span className="hidden text-[10px] font-semibold opacity-50 md:inline">
               [ {rating} ]
             </span>
-            <span className="mt-0.5 text-xs font-medium leading-tight md:text-sm">
+            <span className="text-sm font-medium leading-tight">
               {t(labelKey)}
             </span>
-            <span className="text-[10px] font-medium opacity-60">
+            <span className="text-[11px] font-medium opacity-60">
               {previewIntervals?.[rating] ?? ""}
             </span>
           </button>

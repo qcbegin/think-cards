@@ -1,3 +1,4 @@
+import { State } from "ts-fsrs";
 import { db } from "@/lib/db";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
@@ -102,10 +103,9 @@ describe("useStudySession", () => {
     await db.cards.add(card);
     await db.card_state.add(state);
 
-    const { result } = renderHook(
-      () => useStudySession(deckId, "practice"),
-      { wrapper: makeWrapper() },
-    );
+    const { result } = renderHook(() => useStudySession(deckId, "practice"), {
+      wrapper: makeWrapper(),
+    });
 
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
 
@@ -138,10 +138,9 @@ describe("useStudySession", () => {
       );
     }
 
-    const { result } = renderHook(
-      () => useStudySession(deckId, "practice"),
-      { wrapper: makeWrapper() },
-    );
+    const { result } = renderHook(() => useStudySession(deckId, "practice"), {
+      wrapper: makeWrapper(),
+    });
 
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
 
@@ -152,10 +151,9 @@ describe("useStudySession", () => {
     const deckId = crypto.randomUUID();
     await seedDeck(deckId);
 
-    const { result } = renderHook(
-      () => useStudySession(deckId, "practice"),
-      { wrapper: makeWrapper() },
-    );
+    const { result } = renderHook(() => useStudySession(deckId, "practice"), {
+      wrapper: makeWrapper(),
+    });
 
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
 
@@ -174,10 +172,9 @@ describe("useStudySession", () => {
     const deckId = crypto.randomUUID();
     await seedDeck(deckId);
 
-    const { result } = renderHook(
-      () => useStudySession(deckId, "practice"),
-      { wrapper: makeWrapper() },
-    );
+    const { result } = renderHook(() => useStudySession(deckId, "practice"), {
+      wrapper: makeWrapper(),
+    });
 
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
 
@@ -216,5 +213,96 @@ describe("useStudySession", () => {
     expect(revlogs[0].rating).toBe(3);
     expect(result.current.answeredCount).toBe(1);
     expect(result.current.remainingCount).toBe(0);
+  });
+
+  describe("new card quota", () => {
+    const yesterday = () => new Date(Date.now() - 86_400_000).toISOString();
+
+    const addCard = async (
+      deckId: string,
+      state: Partial<ReturnType<typeof makeCardState>>,
+      createdAt?: string,
+    ) => {
+      const card = makeCard({
+        deck_id: deckId,
+        ...(createdAt ? { created_at: createdAt } : {}),
+      });
+      await db.cards.add(card);
+      await db.card_state.add(makeCardState(card.id, state));
+      return card;
+    };
+
+    const load = async (deckId: string) => {
+      const hook = renderHook(() => useStudySession(deckId), {
+        wrapper: makeWrapper(),
+      });
+      await waitFor(() => expect(hook.result.current.isLoaded).toBe(true));
+      return hook;
+    };
+
+    it("never lets due reviews crowd out the day's new cards", async () => {
+      const deckId = crypto.randomUUID();
+      await db.decks.add(makeDeck({ id: deckId, daily_goal: 2 }));
+
+      for (let i = 0; i < 5; i++) {
+        await addCard(deckId, {
+          state: State.Review,
+          due: yesterday(),
+          reps: 3,
+        });
+      }
+      for (let i = 0; i < 4; i++) {
+        await addCard(deckId, { state: State.New });
+      }
+
+      const { result } = await load(deckId);
+
+      // All 5 reviews (uncapped) plus 2 new cards (the daily quota).
+      expect(result.current.remainingCount).toBe(7);
+    });
+
+    it("serves new cards in the order they were added", async () => {
+      const deckId = crypto.randomUUID();
+      await db.decks.add(makeDeck({ id: deckId, daily_goal: 1 }));
+
+      const base = Date.now() - 60_000;
+      await addCard(
+        deckId,
+        { state: State.New },
+        new Date(base + 2).toISOString(),
+      );
+      const first = await addCard(
+        deckId,
+        { state: State.New },
+        new Date(base).toISOString(),
+      );
+
+      const { result } = await load(deckId);
+
+      expect(result.current.currentCard?.id).toBe(first.id);
+    });
+
+    it("does not hand out a fresh quota when the deck is reopened", async () => {
+      const deckId = crypto.randomUUID();
+      await db.decks.add(makeDeck({ id: deckId, daily_goal: 2 }));
+
+      for (let i = 0; i < 4; i++) {
+        await addCard(deckId, { state: State.New });
+      }
+
+      const first = await load(deckId);
+      expect(first.result.current.remainingCount).toBe(2);
+
+      await act(async () => {
+        await first.result.current.answerCard(4);
+      });
+      first.unmount();
+
+      // One new card was started today, so only one more is due.
+      const second = await load(deckId);
+      const queuedNew = second.result.current.currentState?.state;
+      expect(second.result.current.remainingCount).toBe(1);
+      expect(queuedNew).toBe(State.New);
+    });
   });
 });

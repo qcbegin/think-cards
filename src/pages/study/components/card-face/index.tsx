@@ -1,26 +1,38 @@
-import { memo, useEffect } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "@stellar-ui-kit/web";
 import { cn } from "@stellar-ui-kit/shared";
 import { Volume2 } from "lucide-react";
 import { useSpeech } from "@/hooks";
+import {
+  canSpeakIn,
+  expressionSpeechText,
+  htmlToSpeechText,
+} from "@/utils/speech";
 
 type CardFaceProps = {
   label: string;
   progress: string;
   html: string;
   lang?: string | null;
+  // Read only the bold expression (the back of a "produce" card).
+  expressionOnly?: boolean;
   active?: boolean;
 };
 
 export const CardFace = memo(
-  ({ label, progress, html, lang, active }: CardFaceProps) => {
+  ({ label, progress, html, lang, expressionOnly, active }: CardFaceProps) => {
     const { t } = useTranslation();
     const { toggle, stop, isSpeaking, isSupported } = useSpeech();
 
     useEffect(() => stop, [html, stop]);
 
-    const showSpeak = isSupported && !!lang;
+    const speechText = useMemo(
+      () =>
+        expressionOnly ? expressionSpeechText(html) : htmlToSpeechText(html),
+      [html, expressionOnly],
+    );
+    const showSpeak = isSupported && !!lang && canSpeakIn(speechText, lang);
 
     useEffect(() => {
       if (!active || !showSpeak) return;
@@ -36,12 +48,12 @@ export const CardFace = memo(
         if (isInputFocused || e.code !== "KeyR") return;
 
         e.preventDefault();
-        toggle(html, lang ?? undefined);
+        toggle(html, lang ?? undefined, expressionOnly);
       };
 
       window.addEventListener("keydown", handler);
       return () => window.removeEventListener("keydown", handler);
-    }, [active, showSpeak, html, lang, toggle]);
+    }, [active, showSpeak, html, lang, expressionOnly, toggle]);
 
     return (
       <>
@@ -62,7 +74,7 @@ export const CardFace = memo(
           {showSpeak && (
             <button
               type="button"
-              onClick={() => toggle(html, lang ?? undefined)}
+              onClick={() => toggle(html, lang ?? undefined, expressionOnly)}
               aria-label={isSpeaking ? t("studyStop") : t("studySpeak")}
               className={cn(
                 "flex shrink-0 items-center justify-center gap-1 transition-colors pb-0.5",

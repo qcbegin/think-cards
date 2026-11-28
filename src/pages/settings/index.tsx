@@ -25,10 +25,6 @@ export const SettingsPage = () => {
         >
           {t("settingsTitle")}
         </Text>
-
-        <Text as="p" styleVariant="muted" className="mt-1 text-sm">
-          {t("settingsSubtitle")}
-        </Text>
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row">

@@ -135,9 +135,6 @@ export const GenerateCardsPage = () => {
         >
           {t("generateCardsTitle")}
         </Text>
-        <Text as="p" styleVariant="muted" className="mt-1 text-sm">
-          {t("generateCardsSubtitle")}
-        </Text>
       </div>
 
       <Tabs value={outerTab} onValueChange={setOuterTab}>
@@ -155,193 +152,203 @@ export const GenerateCardsPage = () => {
 
         <TabsContent value="ai">
           <div className="flex flex-col gap-10">
-        <section className="flex flex-col gap-4">
-          <div>
-            <Text as="h2" className="text-lg font-semibold text-foreground">
-              {t("generateCardsStep1Title")}
-            </Text>
-            <Text as="p" className="mt-1 text-sm text-muted">
-              {t("generateCardsStep1Desc")}
-            </Text>
-          </div>
+            <section className="flex flex-col gap-4">
+              <div>
+                <Text as="h2" className="text-lg font-semibold text-foreground">
+                  {t("generateCardsStep1Title")}
+                </Text>
+                <Text as="p" className="mt-1 text-sm text-muted">
+                  {t("generateCardsStep1Desc")}
+                </Text>
+              </div>
 
-          <Separator />
+              <Separator />
 
-          <div className="flex flex-wrap gap-2">
-            {AI_LINKS.map(({ label, href }) => (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-border transition-colors hover:bg-border"
+              <div className="flex flex-wrap gap-2">
+                {AI_LINKS.map(({ label, href }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-border transition-colors hover:bg-border"
+                  >
+                    {label} ↗
+                  </a>
+                ))}
+              </div>
+
+              <Text as="p" className="text-sm text-muted">
+                {t("generateCardsStep1PromptNote")}
+              </Text>
+
+              <Tabs
+                value={promptTab}
+                onValueChange={(v) => setPromptTab(v as CardType)}
               >
-                {label} ↗
-              </a>
-            ))}
-          </div>
+                <TabsList>
+                  <TabsTrigger value="basic">
+                    {t("cardModalTypeBasic")}
+                  </TabsTrigger>
+                  <TabsTrigger value="typing">
+                    {t("cardModalTypeTyping")}
+                  </TabsTrigger>
+                  <TabsTrigger value="cloze">
+                    {t("cardModalTypeCloze")}
+                  </TabsTrigger>
+                </TabsList>
 
-          <Text as="p" className="text-sm text-muted">
-            {t("generateCardsStep1PromptNote")}
-          </Text>
+                {(["basic", "typing", "cloze"] as CardType[]).map((type) => (
+                  <TabsContent key={type} value={type}>
+                    <div className="relative">
+                      <pre className="overflow-x-auto rounded-md bg-surface p-4 text-xs text-foreground ring-1 ring-border whitespace-pre-wrap">
+                        {prompts[type]}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        className="absolute top-2 right-2 flex items-center gap-1 rounded px-2 py-1 text-xs text-muted bg-surface ring-1 ring-border transition-colors hover:bg-border"
+                      >
+                        {copied ? (
+                          <Check className="size-3" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                        {copied
+                          ? t("generateCardsCopied")
+                          : t("generateCardsCopy")}
+                      </button>
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </section>
 
-          <Tabs
-            value={promptTab}
-            onValueChange={(v) => setPromptTab(v as CardType)}
-          >
-            <TabsList>
-              <TabsTrigger value="basic">{t("cardModalTypeBasic")}</TabsTrigger>
-              <TabsTrigger value="typing">
-                {t("cardModalTypeTyping")}
-              </TabsTrigger>
-              <TabsTrigger value="cloze">{t("cardModalTypeCloze")}</TabsTrigger>
-            </TabsList>
+            <section className="flex flex-col gap-4">
+              <div>
+                <Text as="h2" className="text-lg font-semibold text-foreground">
+                  {t("generateCardsStep2Title")}
+                </Text>
+              </div>
 
-            {(["basic", "typing", "cloze"] as CardType[]).map((type) => (
-              <TabsContent key={type} value={type}>
-                <div className="relative">
-                  <pre className="overflow-x-auto rounded-md bg-surface p-4 text-xs text-foreground ring-1 ring-border whitespace-pre-wrap">
-                    {prompts[type]}
-                  </pre>
+              <Separator />
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label>{t("generateCardsDeckLabel")}</Label>
                   <button
                     type="button"
-                    onClick={handleCopy}
-                    className="absolute top-2 right-2 flex items-center gap-1 rounded px-2 py-1 text-xs text-muted bg-surface ring-1 ring-border transition-colors hover:bg-border"
+                    onClick={() => setDeckModalOpen(true)}
+                    className="flex items-center bg-primary rounded-md px-2 py-1 gap-0.5 text-xs text-white"
                   >
-                    {copied ? (
-                      <Check className="size-3" />
-                    ) : (
-                      <Copy className="size-3" />
-                    )}
-                    {copied ? t("generateCardsCopied") : t("generateCardsCopy")}
+                    <Plus className="size-4 pb-0.5" />
+                    {t("generateCardsNewDeck")}
                   </button>
                 </div>
-              </TabsContent>
-            ))}
-          </Tabs>
-        </section>
 
-        <section className="flex flex-col gap-4">
-          <div>
-            <Text as="h2" className="text-lg font-semibold text-foreground">
-              {t("generateCardsStep2Title")}
-            </Text>
-          </div>
-
-          <Separator />
-
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <Label>{t("generateCardsDeckLabel")}</Label>
-              <button
-                type="button"
-                onClick={() => setDeckModalOpen(true)}
-                className="flex items-center bg-primary rounded-md px-2 py-1 gap-0.5 text-xs text-white"
-              >
-                <Plus className="size-4 pb-0.5" />
-                {t("generateCardsNewDeck")}
-              </button>
-            </div>
-
-            <Text as="p" className="text-xs text-muted">
-              {t("generateCardsDeckDesc")}
-            </Text>
-
-            <Select
-              value={deckId}
-              onValueChange={setDeckId}
-              disabled={decks.length === 0}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue
-                  placeholder={
-                    decks.length === 0
-                      ? t("generateCardsDeckEmpty")
-                      : t("generateCardsDeckPlaceholder")
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {decks.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>{t("generateCardsTypeLabel")}</Label>
-            <Text as="p" className="text-xs text-muted">
-              {t("generateCardsTypeDesc")}
-            </Text>
-            <Select
-              value={cardType}
-              onValueChange={(v) => {
-                setCardType(v as CardType);
-                setJson("");
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="basic">{t("cardModalTypeBasic")}</SelectItem>
-                <SelectItem value="typing">
-                  {t("cardModalTypeTyping")}
-                </SelectItem>
-                <SelectItem value="cloze">{t("cardModalTypeCloze")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <Label>{t("generateCardsJsonLabel")}</Label>
-              {parsed && (
-                <Text as="span" className="text-xs text-foreground">
-                  {t("generateCardsDetected", { count: parsed.length })}
+                <Text as="p" className="text-xs text-muted">
+                  {t("generateCardsDeckDesc")}
                 </Text>
-              )}
-            </div>
 
-            <Text as="p" className="text-xs text-muted">
-              {t("generateCardsJsonDesc")}
-            </Text>
+                <Select
+                  value={deckId}
+                  onValueChange={setDeckId}
+                  disabled={decks.length === 0}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue
+                      placeholder={
+                        decks.length === 0
+                          ? t("generateCardsDeckEmpty")
+                          : t("generateCardsDeckPlaceholder")
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {decks.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-            <TextArea
-              placeholder={t("generateCardsJsonPlaceholder")}
-              value={json}
-              onChange={(e) => setJson(e.target.value)}
-              className={cn(isInvalid && "ring-error")}
-              style={{ minHeight: "12rem", resize: "vertical" }}
-            />
+              <div className="flex flex-col gap-1.5">
+                <Label>{t("generateCardsTypeLabel")}</Label>
+                <Text as="p" className="text-xs text-muted">
+                  {t("generateCardsTypeDesc")}
+                </Text>
+                <Select
+                  value={cardType}
+                  onValueChange={(v) => {
+                    setCardType(v as CardType);
+                    setJson("");
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="basic">
+                      {t("cardModalTypeBasic")}
+                    </SelectItem>
+                    <SelectItem value="typing">
+                      {t("cardModalTypeTyping")}
+                    </SelectItem>
+                    <SelectItem value="cloze">
+                      {t("cardModalTypeCloze")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-            {isInvalid && (
-              <Text as="p" className="text-xs text-error-text">
-                {t("generateCardsInvalidJson")}
-              </Text>
-            )}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label>{t("generateCardsJsonLabel")}</Label>
+                  {parsed && (
+                    <Text as="span" className="text-xs text-foreground">
+                      {t("generateCardsDetected", { count: parsed.length })}
+                    </Text>
+                  )}
+                </div>
 
-            {isOverLimit && (
-              <Text as="p" className="text-xs text-error-text">
-                {t("generateCardsTooManyCards", { max: MAX_AI_CARDS })}
-              </Text>
-            )}
-          </div>
+                <Text as="p" className="text-xs text-muted">
+                  {t("generateCardsJsonDesc")}
+                </Text>
 
-          <Button
-            type="button"
-            onClick={handleImport}
-            disabled={importing || !deckId || !parsed || isOverLimit}
-            className="w-full sm:w-auto"
-          >
-            {importing
-              ? t("generateCardsImporting")
-              : t("generateCardsImport", { count: parsed?.length ?? 0 })}
-          </Button>
-        </section>
+                <TextArea
+                  placeholder={t("generateCardsJsonPlaceholder")}
+                  value={json}
+                  onChange={(e) => setJson(e.target.value)}
+                  className={cn(isInvalid && "ring-error")}
+                  style={{ minHeight: "12rem", resize: "vertical" }}
+                />
+
+                {isInvalid && (
+                  <Text as="p" className="text-xs text-error-text">
+                    {t("generateCardsInvalidJson")}
+                  </Text>
+                )}
+
+                {isOverLimit && (
+                  <Text as="p" className="text-xs text-error-text">
+                    {t("generateCardsTooManyCards", { max: MAX_AI_CARDS })}
+                  </Text>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                onClick={handleImport}
+                disabled={importing || !deckId || !parsed || isOverLimit}
+                className="w-full sm:w-auto"
+              >
+                {importing
+                  ? t("generateCardsImporting")
+                  : t("generateCardsImport", { count: parsed?.length ?? 0 })}
+              </Button>
+            </section>
           </div>
         </TabsContent>
 

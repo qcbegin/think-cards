@@ -10,7 +10,6 @@ import type { StudyMode } from "@/hooks/useStudySession";
 type CompletionScreenProps = {
   answeredCount: number;
   elapsedMs: number;
-  dailyGoal: number;
   mode: StudyMode;
   onBack: () => void;
 };
@@ -18,14 +17,15 @@ type CompletionScreenProps = {
 export const CompletionScreen = ({
   answeredCount,
   elapsedMs,
-  dailyGoal,
   mode,
   onBack,
 }: CompletionScreenProps) => {
   const { t } = useTranslation();
   const userId = useAuthStore((s) => s.user?.id ?? "");
   const isPractice = mode === "practice";
-  const goalMet = !isPractice && answeredCount >= dailyGoal;
+  // The scheduled queue holds everything due today plus today's new cards,
+  // so reaching this screen means the day's work is done.
+  const goalMet = !isPractice && answeredCount > 0;
 
   const streak = useLiveQuery(async () => {
     const revlogs = await db.revlog.where("user_id").equals(userId).toArray();

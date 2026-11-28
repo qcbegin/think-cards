@@ -1,10 +1,10 @@
 import DOMPurify from "dompurify";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { Button, InputText, Text } from "@stellar-ui-kit/web";
 import { cn } from "@stellar-ui-kit/shared";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Loader } from "@/components";
@@ -40,9 +40,6 @@ type StudySessionProps = {
 };
 
 const StudySession = ({ deckId, mode }: StudySessionProps) => {
-  const pausedTotal = useRef(0);
-  const pausedAt = useRef<number | null>(null);
-
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -54,16 +51,32 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
     emptyReason,
     isLoaded,
     previewIntervals,
-    dailyGoal,
-    startedAt,
+    getElapsedMs,
+    setPaused: setSessionPaused,
     answerCard,
     saveSession,
   } = useStudySession(deckId, mode);
 
-  const deckLanguage = useLiveQuery(
-    () => db.decks.get(deckId).then((d) => d?.language ?? null),
-    [deckId],
-  );
+  // Speech settings come from the card's own deck (it may be a subdeck),
+  // falling back to the deck being studied.
+  const cardDeckId = currentCard?.deck_id ?? deckId;
+  const speechDeck = useLiveQuery(async () => {
+    const [own, root] = await Promise.all([
+      db.decks.get(cardDeckId),
+      db.decks.get(deckId),
+    ]);
+    return {
+      language: own?.language ?? root?.language ?? null,
+      format: own?.card_format ?? root?.card_format ?? null,
+    };
+  }, [cardDeckId, deckId]);
+
+  const deckLanguage = speechDeck?.language ?? null;
+  const deckFormat = speechDeck?.format ?? null;
+  // Only the foreign-language side is read aloud: the back of a "produce"
+  // card, the front of a "recognize" card. Without a format, both sides.
+  const frontSpeechLang = deckFormat === "produce" ? null : deckLanguage;
+  const backSpeechLang = deckFormat === "recognize" ? null : deckLanguage;
 
   const [revealed, setRevealed] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -108,22 +121,15 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
   useEffect(() => {
     if (isDone) return;
 
-    if (paused) {
-      pausedAt.current = Date.now();
-      return;
-    }
-
-    if (pausedAt.current !== null) {
-      pausedTotal.current += Date.now() - pausedAt.current;
-      pausedAt.current = null;
-    }
+    setSessionPaused(paused);
+    if (paused) return;
 
     const interval = setInterval(() => {
-      setElapsedMs(Date.now() - startedAt.getTime() - pausedTotal.current);
+      setElapsedMs(getElapsedMs());
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isDone, paused, startedAt]);
+  }, [isDone, paused, getElapsedMs, setSessionPaused]);
 
   useEffect(() => {
     stopSpeech();
@@ -228,7 +234,6 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
       <CompletionScreen
         answeredCount={answeredCount}
         elapsedMs={elapsedMs}
-        dailyGoal={dailyGoal}
         mode={mode}
         onBack={handleFinish}
       />
@@ -261,14 +266,26 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
 
   return (
     <div className="relative flex flex-1 flex-col items-center justify-center gap-2.5 px-4 py-6">
-      {mode === "practice" && (
-        <Text
-          as="span"
-          className="absolute left-4 top-4 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary-text"
+      <div className="absolute left-4 top-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleFinish}
+          aria-label={t("studyExit")}
+          className="flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-xs text-muted ring-1 ring-border transition-colors hover:text-foreground"
         >
-          {t("studyPracticeMode")}
-        </Text>
-      )}
+          <X className="size-3" />
+          <span className="font-medium">{t("studyExit")}</span>
+        </button>
+
+        {mode === "practice" && (
+          <Text
+            as="span"
+            className="rounded-full bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary-text"
+          >
+            {t("studyPracticeMode")}
+          </Text>
+        )}
+      </div>
 
       <button
         type="button"
@@ -300,6 +317,9 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
           <div
             className={cn(
               "relative flex h-[44svh] flex-col overflow-hidden rounded-md bg-surface ring-1 [backface-visibility:hidden] [grid-area:1/1]",
+              // WebKit still hit-tests a backface-hidden face, so the face
+              // turned away must not swallow taps meant for the other one.
+              !isTyping && flipped && "pointer-events-none",
               isTyping && typingChecked && typingCorrect && "ring-success",
               isTyping && typingChecked && !typingCorrect && "ring-error",
               !(isTyping && typingChecked) && "ring-border",
@@ -309,7 +329,7 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
               label={frontLabel}
               progress={progress}
               html={sanitizedFront}
-              lang={deckLanguage}
+              lang={frontSpeechLang}
               active={isTyping || !revealed}
             />
 
@@ -339,12 +359,18 @@ const StudySession = ({ deckId, mode }: StudySessionProps) => {
           </div>
 
           {!isTyping && (
-            <div className="relative flex h-[44svh] flex-col overflow-hidden rounded-md bg-surface ring-1 ring-border [backface-visibility:hidden] [grid-area:1/1] [transform:rotateY(180deg)]">
+            <div
+              className={cn(
+                "relative flex h-[44svh] flex-col overflow-hidden rounded-md bg-surface ring-1 ring-border [backface-visibility:hidden] [grid-area:1/1] [transform:rotateY(180deg)]",
+                !flipped && "pointer-events-none",
+              )}
+            >
               <CardFace
                 label={backLabel}
                 progress={progress}
                 html={sanitizedBack}
-                lang={deckLanguage}
+                lang={backSpeechLang}
+                expressionOnly
                 active={revealed}
               />
             </div>

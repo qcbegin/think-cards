@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  expressionSpeechText,
   htmlToSpeechText,
   isSpeechSupported,
   speakText,
@@ -12,20 +13,25 @@ export function useSpeech() {
 
   useEffect(() => () => stopSpeech(), []);
 
-  const speak = useCallback((html: string, lang?: string) => {
-    const text = htmlToSpeechText(html);
-    if (!text) return;
+  const speak = useCallback(
+    (html: string, lang?: string, expressionOnly = false) => {
+      const text = expressionOnly
+        ? expressionSpeechText(html)
+        : htmlToSpeechText(html);
+      if (!text) return;
 
-    speakText(
-      text,
-      {
-        onStart: () => setIsSpeaking(true),
-        onEnd: () => setIsSpeaking(false),
-        onError: () => setIsSpeaking(false),
-      },
-      lang,
-    );
-  }, []);
+      speakText(
+        text,
+        {
+          onStart: () => setIsSpeaking(true),
+          onEnd: () => setIsSpeaking(false),
+          onError: () => setIsSpeaking(false),
+        },
+        lang,
+      );
+    },
+    [],
+  );
 
   const stop = useCallback(() => {
     stopSpeech();
@@ -33,12 +39,12 @@ export function useSpeech() {
   }, []);
 
   const toggle = useCallback(
-    (html: string, lang?: string) => {
+    (html: string, lang?: string, expressionOnly = false) => {
       if (isSpeaking) {
         stop();
         return;
       }
-      speak(html, lang);
+      speak(html, lang, expressionOnly);
     },
     [isSpeaking, speak, stop],
   );

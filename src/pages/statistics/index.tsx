@@ -205,10 +205,6 @@ export const StatisticsPage = () => {
         >
           {t("statsTitle")}
         </Text>
-        
-        <Text as="p" styleVariant="muted" className="text-sm">
-          {t("statsSubtitle")}
-        </Text>
       </div>
 
       {isLoading && (
