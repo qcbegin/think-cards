@@ -50,6 +50,12 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // Placeholders so modules that create the Supabase client can load in CI,
+    // where there is no .env. Tests never reach a real backend.
+    env: {
+      VITE_SUPABASE_URL: "http://localhost:54321",
+      VITE_SUPABASE_ANON_KEY: "test-anon-key",
+    },
     coverage: {
       provider: "v8",
       include: [
