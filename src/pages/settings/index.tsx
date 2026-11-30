@@ -11,6 +11,7 @@ import {
   ProfileDailyGoal,
   ProfileUsername,
   LogoutSection,
+  StudyReminder,
 } from "./components";
 
 export const SettingsPage = () => {
@@ -61,6 +62,9 @@ export const SettingsPage = () => {
           <Card className="border border-border bg-surface p-4">
             <div className="flex w-full flex-col gap-4">
               <ProfileDailyGoal />
+              <Separator variant="dashed" />
+
+              <StudyReminder />
               <Separator variant="dashed" />
 
               <LanguageSelector />

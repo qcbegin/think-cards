@@ -8,3 +8,4 @@ export * from "./theme-selector";
 export * from "./language-selector";
 export * from "./danger-zone";
 export * from "./logout-section";
+export * from "./study-reminder";

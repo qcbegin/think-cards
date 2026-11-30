@@ -630,5 +630,17 @@
   "ankiImportErrorParse": "Could not read this deck. It may use an unsupported layout.",
   "ankiImportErrorTooLarge": "This file is too large. The maximum size is {{max}} MB.",
   "navImportCards": "Generate Cards",
-  "navImportCardsHint": "Create cards with AI"
+  "navImportCardsHint": "Create cards with AI",
+  "reminderTitle": "Study reminder",
+  "reminderDesc": "Get a daily notification at your chosen time when cards are due. Days with nothing due stay quiet.",
+  "reminderTimeLabel": "Reminder time",
+  "reminderTimeZone": "Using time zone {{tz}}",
+  "reminderInstallHint": "On iPhone, add ThinkCards to your Home Screen first: in Safari tap Share → Add to Home Screen, then open the app from the Home Screen and turn reminders on (iOS 16.4 or later).",
+  "reminderUnsupported": "This browser doesn't support push notifications.",
+  "reminderDenied": "Notifications are blocked. Allow notifications for ThinkCards in your system settings, then try again.",
+  "reminderMissingKey": "Push notifications aren't configured yet.",
+  "reminderEnabled": "Study reminder turned on.",
+  "reminderDisabled": "Study reminder turned off.",
+  "reminderTimeSaved": "Reminder time updated.",
+  "reminderError": "Couldn't save reminder settings. Please try again."
 }

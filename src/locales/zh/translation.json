@@ -630,5 +630,17 @@
   "ankiImportErrorParse": "无法读取该牌组，它可能使用了不受支持的布局。",
   "ankiImportErrorTooLarge": "该文件过大。最大大小为 {{max}} MB。",
   "navImportCards": "生成卡片",
-  "navImportCardsHint": "用 AI 创建卡片"
+  "navImportCardsHint": "用 AI 创建卡片",
+  "reminderTitle": "学习提醒",
+  "reminderDesc": "每天在设定的时间推送通知，提醒你复习今天到期的卡片。没有到期卡片时不会打扰你。",
+  "reminderTimeLabel": "提醒时间",
+  "reminderTimeZone": "按时区 {{tz}} 计算",
+  "reminderInstallHint": "在 iPhone 上需要先把 ThinkCards 添加到主屏幕：在 Safari 中点「分享」→「添加到主屏幕」，再从主屏幕打开应用开启提醒（需要 iOS 16.4 或更高版本）。",
+  "reminderUnsupported": "当前浏览器不支持推送通知。",
+  "reminderDenied": "通知权限已被拒绝。请在系统设置中允许 ThinkCards 发送通知后再试。",
+  "reminderMissingKey": "推送通知尚未配置，请联系管理员。",
+  "reminderEnabled": "学习提醒已开启。",
+  "reminderDisabled": "学习提醒已关闭。",
+  "reminderTimeSaved": "提醒时间已更新。",
+  "reminderError": "保存提醒设置失败，请重试。"
 }

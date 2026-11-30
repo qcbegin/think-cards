@@ -18,3 +18,4 @@ export * from './useAuthRedirect';
 export * from './useSendFeedback';
 export * from './useSpeech';
 export * from './useTtsEnabled';
+export * from './useStudyReminder';

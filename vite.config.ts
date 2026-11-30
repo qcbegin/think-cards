@@ -41,6 +41,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // Web Push (study reminders): push + notificationclick handlers.
+        importScripts: ["/push-sw.js"],
       },
     }),
   ],
