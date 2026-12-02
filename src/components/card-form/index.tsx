@@ -65,7 +65,9 @@ export const CardForm = ({ card, defaultDeckId }: ICardFormProps) => {
   const backEditorRef = useRef<TextEditorRef>(null);
   const clozeRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleCancel = () => navigate({ to: "/decks" });
+  // Return to the deck the card belongs to (or was just moved to), not the default deck.
+  const handleCancel = () =>
+    navigate({ to: "/decks", search: { deckId: deckId || card?.deck_id || undefined } });
 
   const handleCreateCloze = () => {
     const textarea = clozeRef.current;

@@ -19,6 +19,32 @@ function voiceBaseName(name: string): string {
   return name.split("(")[0].trim();
 }
 
+// Apple's novelty voices. They are English-only, so the multi-language
+// check below does not catch them, and they are useless to shadow.
+const NOVELTY_VOICES = new Set([
+  "albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos",
+  "good news", "jester", "organ", "superstar", "trinoids", "whisper",
+  "wobble", "zarvox",
+]);
+
+export function isNoveltyVoice(name: string): boolean {
+  return NOVELTY_VOICES.has(voiceBaseName(name).toLowerCase());
+}
+
+// iOS mutes Web Speech while the ring/silent switch is on silent. A
+// "playback" audio session plays through it, like video and music do
+// (Safari 16.4+; other browsers do not have navigator.audioSession).
+function requestPlaybackAudioSession(): void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } })
+    .audioSession;
+  if (!session || session.type === "playback") return;
+  try {
+    session.type = "playback";
+  } catch {
+    // Older WebKit may reject the assignment; speech still works unmuted.
+  }
+}
+
 function pickVoice(lang: string | undefined): SpeechSynthesisVoice | undefined {
   if (!lang) return undefined;
 
@@ -28,7 +54,8 @@ function pickVoice(lang: string | undefined): SpeechSynthesisVoice | undefined {
   const base = langBase(lang);
 
   const matches = voices.filter(
-    (v) => v.localService && langBase(v.lang) === base,
+    (v) =>
+      v.localService && langBase(v.lang) === base && !isNoveltyVoice(v.name),
   );
 
   if (!matches.length) return undefined;
@@ -101,6 +128,7 @@ export function speakText(
   if (!trimmed) return false;
 
   stopSpeech();
+  requestPlaybackAudioSession();
 
   const utterance = new SpeechSynthesisUtterance(trimmed);
   if (lang) utterance.lang = lang;

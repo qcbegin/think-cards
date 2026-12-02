@@ -29,15 +29,26 @@ type ActiveCardModal =
   | { type: "deleteCard"; cardId: string }
   | null;
 
-export const DecksPage = () => {
+type DecksPageProps = {
+  initialDeckId?: string;
+};
+
+export const DecksPage = ({ initialDeckId }: DecksPageProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: flatDecks = [] } = useDecksList();
 
-  const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
+  const [selectedDeckId, setSelectedDeckId] = useState<string | null>(initialDeckId ?? null);
+
+  // Follow ?deckId= when it changes (e.g. returning from editing a card).
+  useEffect(() => {
+    if (initialDeckId) setSelectedDeckId(initialDeckId);
+  }, [initialDeckId]);
 
   useEffect(() => {
-    if (!selectedDeckId && flatDecks.length > 0) {
+    if (flatDecks.length === 0) return;
+    // Fall back to the first deck when nothing is selected or the selected deck no longer exists.
+    if (!selectedDeckId || !flatDecks.some((d) => d.id === selectedDeckId)) {
       setSelectedDeckId(flatDecks[0].id);
     }
   }, [flatDecks, selectedDeckId]);
@@ -54,6 +65,7 @@ export const DecksPage = () => {
 
   const handleSelectDeck = (id: string) => {
     setSelectedDeckId(id);
+    navigate({ to: "/decks", search: { deckId: id }, replace: true });
     setMobileDrawerOpen(false);
   };
 

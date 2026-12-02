@@ -4,6 +4,7 @@ import {
   canSpeakIn,
   expressionSpeechText,
   htmlToSpeechText,
+  isNoveltyVoice,
 } from "@/utils/speech";
 
 describe("htmlToSpeechText", () => {
@@ -37,5 +38,18 @@ describe("canSpeakIn", () => {
 
   it("reads Latin text with any voice", () => {
     expect(canSpeakIn("long, if not endless", "en")).toBe(true);
+  });
+});
+
+describe("isNoveltyVoice", () => {
+  it("flags Apple's novelty voices", () => {
+    expect(isNoveltyVoice("Bells")).toBe(true);
+    expect(isNoveltyVoice("Bad News")).toBe(true);
+  });
+
+  it("keeps real voices", () => {
+    expect(isNoveltyVoice("Samantha")).toBe(false);
+    expect(isNoveltyVoice("Daniel")).toBe(false);
+    expect(isNoveltyVoice("Eddy (English (United States))")).toBe(false);
   });
 });
